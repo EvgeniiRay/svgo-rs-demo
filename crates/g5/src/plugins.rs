@@ -614,7 +614,18 @@ fn merge_in_parent(
         }
         let prev_pd = prev_path_data.clone().unwrap();
         if force || !intersects(&prev_pd, &current) {
-            prev_path_data.as_mut().unwrap().extend(current);
+            // A moveto followed by an absolute moveto draws nothing
+            // (svg/svgo@7b0c686): drop the previous path's trailing moveto,
+            // since the merged-in path starts with its own absolute moveto.
+            // js2path no longer does this, so mergePaths does it here.
+            let mut pd = prev_path_data.take().unwrap();
+            let drop_trailing = matches!(pd.last().map(|i| i.command), Some('M') | Some('m'))
+                && current.first().map(|i| i.command) == Some('M');
+            if drop_trailing {
+                pd.pop();
+            }
+            pd.extend(current);
+            prev_path_data = Some(pd);
             to_remove.push(i);
             continue;
         }
