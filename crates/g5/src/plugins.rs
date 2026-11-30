@@ -614,6 +614,15 @@ fn merge_in_parent(
         }
         let prev_pd = prev_path_data.clone().unwrap();
         if force || !intersects(&prev_pd, &current) {
+            // a moveto followed by an absolute moveto draws nothing
+            {
+                let prev_pd_mut = prev_path_data.as_mut().unwrap();
+                let drop_last = matches!(prev_pd_mut.last(), Some(l) if l.command == 'M' || l.command == 'm')
+                    && matches!(current.first(), Some(f) if f.command == 'M');
+                if drop_last {
+                    prev_pd_mut.pop();
+                }
+            }
             prev_path_data.as_mut().unwrap().extend(current);
             to_remove.push(i);
             continue;
